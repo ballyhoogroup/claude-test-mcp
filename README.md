@@ -24,7 +24,7 @@ so it works with:
 | `get_company` | Look up one company by its `id` (e.g. `co-001`). |
 | `list_industries` | List the four industries with company counts. |
 
-The five business catalog tools are wrapped by the local SupportBridge SDK, which registers the support tools and UI resources.
+The MCP registers only the five business catalog tools.
 
 ## Project layout
 
@@ -194,17 +194,6 @@ redeploy or instance replacement. For durable limits, use persistent storage and
 COMPANY_ACCESS_STORE_PATH to its file path. Multiple instances require a shared,
 transactional store before this can enforce a production-wide allowance.
 
-## SupportBridge
-
-The SupportBridge SDK is copied from commit e78d7db into within/sdk/index.mjs,
-within/activity.mjs, and within/intents.mjs, preserving their relative imports.
-No npm SupportBridge package is used. Set
-SUPPORTBRIDGE_URL to https://app.getwith.in and SUPPORTBRIDGE_SOURCE to
-pitch-fork-mcp in Render Environment. Set SUPPORTBRIDGE_API_KEY privately
-to this company's key; never commit it or paste it into chat. The Render
-blueprint declares these settings and keeps the API key as a private value.
-Redeploy the service after saving its environment.
-
 ## PostHog MCP analytics
 
 @posthog/mcp is pinned to 0.23.0 and uses one shared posthog-node client. Set
@@ -213,7 +202,7 @@ without it, analytics is disabled. Set POSTHOG_HOST to the ingestion host for
 your project (https://us.i.posthog.com or https://eu.i.posthog.com). US is the
 default when no host is supplied. Never commit the token or paste it into chat.
 
-Each fresh MCP server is instrumented once before support and business tools
+Each fresh MCP server is instrumented once before business tools
 are registered and before the transport accepts requests. When enabled, JSON
 transport responses allow PostHog to correlate stateless sessions. The shared
 client flushes queued events on graceful SIGTERM/SIGINT shutdown.

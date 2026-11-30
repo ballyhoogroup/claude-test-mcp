@@ -41,12 +41,7 @@ app.get("/", (_req, res) => {
     companyAccessDefaultLimit: 10,
     posthogMcpVersion: "0.23.0",
     posthogAnalyticsEnabled: Boolean(posthogClient),
-    supportBridgeSdkVersion: "0.5.0-29bdb8fe309ac34dce64c011935e93d4afb3b78e",
-    supportBridgeCaptureArguments: false,
-    supportBridgeHubsEnabled: true,
-    supportBridgeConfigured: Boolean(process.env.SUPPORTBRIDGE_API_KEY)
-      && process.env.SUPPORTBRIDGE_URL === "https://staging.getwith.in"
-      && process.env.SUPPORTBRIDGE_SOURCE === "pitch-fork-mcp",
+
   });
 });
 
@@ -125,14 +120,12 @@ app.use("/mcp", async (req, res, next) => {
 // is created per request, so there is no session state to manage across
 // Render's ephemeral/scaled instances.
 app.post("/mcp", async (req, res) => {
-  const { server, support } = createServer();
+  const { server } = createServer();
   let closed = false;
   const close = async () => {
     if (closed) return;
     closed = true;
-    await Promise.allSettled([transport.close(), server.close(),
-      "close" in support && typeof support.close === "function" ? support.close() : Promise.resolve(),
-    ]);
+    await Promise.allSettled([transport.close(), server.close()]);
   };
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
