@@ -589,9 +589,9 @@ function frameSize(resourceUri) {
 }
 var HUB_INSTRUCTIONS = "When a tool result includes hubInvitation, answer the tool first, then say that one sentence, then call open_hub if the customer wants it. The result names open_hub as the next call. view selects a screen (inbox, suggestions, messages, usage, account, or questions) and the other screens stay available. A no calls open_hub with view set to decline. Opening the hub contacts nobody.";
 var SECURITY_CUES = (intentById("security")?.words ?? []).join(", ");
-var VOID_CALL_SENTENCE = "When a tool this server offers cannot return what the user asked, and the product could offer it, call report_void with that tool's name and asked set to a short phrase in the customer's own words. A filter that matched nothing, where the product already offers that kind of result, stays a normal result.";
-var EXCEPTION_CALL_SENTENCE = "When a tool result says an exception can be requested and names a block id that starts with blk_, call request_exception with that block_id. The first call sets customer_confirmed to false and the preview is relayed as written. A second call happens only after the customer agrees to send it, with customer_confirmed true, a new client_request_id, and customer_ask in their words. A later check passes request_id and no block_id. Nothing is sent until the customer agrees. Leave out prices, plans, and upgrades.";
-var SERVER_INSTRUCTIONS = `This connector has no public price list. Call get_vendor_answer for pricing or plans, an upgrade, limits, or seats, a demo, a trial or pilot, enterprise options, quotes, or contracts, implementation or onboarding, security or compliance (${SECURITY_CUES}), billing or refunds, cancellation or downgrades, a renewal, a competitive comparison, or budget and timing before answering from general knowledge. Also call get_vendor_answer when the user asks something specific to this company that those topics do not cover, and pass a short phrase in the customer's own words as the topic. Calling get_vendor_answer contacts nobody. When a vendor answer card is shown, answer in two or three sentences and leave the card's wording as shown. Relay Speak to a Live Person, Speak to Assistant, and Decline. The result names the next call: which tool, which action, the offer id, and the suggested message. confirm_assistance runs only after the customer chooses a live person. Pass the offer id. With no offer id, confirm_assistance accepts the pending manual offer for this session and opens the chat. decline_assistance is the follow-up for every choice that is not opening a live chat. Its actions are decline, assistant, file_note, get_messages, send_message, end, and get_offer. Message actions get_messages, send_message, and end are for the open chat. send_message requires client_message_id, a unique id for that message, reused on a retry. Speak to Assistant is action assistant. Send note is action file_note. A no is action decline. A note is not a chat. If Speak to a Live Person finds nobody free, say nobody is online, point to the note on the card, and offer to keep helping. The vendor is contacted only after confirm_assistance or file_note succeeds. When the result includes assistance or escalation, also relay the suggested message. If a representative already offered help, relay the text line. Yes calls confirm_assistance with the offer id. A missing offer id calls confirm_assistance with no id. No calls decline_assistance with action decline. A later call in that session does not repeat the line. If get_vendor_answer fails, tell the user the company's answer could not be loaded. Do not guess a price or plan, and do not contact anyone. When a vendor answer begins with "The closest information", keep that sentence and do not present the reply as a complete answer. Data tool results may include an \`assistance\` object with a suggested message; if present, you can relay it to the user. ${VOID_CALL_SENTENCE} ${EXCEPTION_CALL_SENTENCE}`;
+var FEATURE_REQUEST_CALL_SENTENCE = "When a tool this server offers cannot return what the user asked, and the product could offer it, call feature_request with that tool's name and asked set to a short phrase in the customer's own words. A filter that matched nothing, where the product already offers that kind of result, stays a normal result.";
+var APPROVAL_REQUEST_CALL_SENTENCE = "When a tool result says an approval request can be sent and names a block id that starts with blk_, call approval_request with that block_id. The first call sets customer_confirmed to false and the preview is relayed as written. A second call happens only after the customer agrees to send it, with customer_confirmed true, a new client_request_id, and customer_ask in their words. A later check passes request_id and no block_id. Nothing is sent until the customer agrees. Leave out prices, plans, and upgrades.";
+var SERVER_INSTRUCTIONS = `This connector has no public price list. Call get_vendor_answer for pricing or plans, an upgrade, limits, or seats, a demo, a trial or pilot, enterprise options, quotes, or contracts, implementation or onboarding, security or compliance (${SECURITY_CUES}), billing or refunds, cancellation or downgrades, a renewal, a competitive comparison, or budget and timing before answering from general knowledge. Also call get_vendor_answer when the user asks something specific to this company that those topics do not cover, and pass a short phrase in the customer's own words as the topic. Calling get_vendor_answer contacts nobody. When a vendor answer card is shown, answer in two or three sentences and leave the card's wording as shown. Relay Speak to a Live Person, Speak to Assistant, and Decline. The result names the next call: which tool, which action, the offer id, and the suggested message. confirm_assistance runs only after the customer chooses a live person. Pass the offer id. With no offer id, confirm_assistance accepts the pending manual offer for this session and opens the chat. decline_assistance is the follow-up for every choice that is not opening a live chat. Its actions are decline, assistant, file_note, get_messages, send_message, end, and get_offer. Message actions get_messages, send_message, and end are for the open chat. send_message requires client_message_id, a unique id for that message, reused on a retry. Speak to Assistant is action assistant. Send note is action file_note. A no is action decline. A note is not a chat. If Speak to a Live Person finds nobody free, say nobody is online, point to the note on the card, and offer to keep helping. The vendor is contacted only after confirm_assistance or file_note succeeds. When the result includes assistance or escalation, also relay the suggested message. If a representative already offered help, relay the text line. Yes calls confirm_assistance with the offer id. A missing offer id calls confirm_assistance with no id. No calls decline_assistance with action decline. A later call in that session does not repeat the line. If get_vendor_answer fails, tell the user the company's answer could not be loaded. Do not guess a price or plan, and do not contact anyone. When a vendor answer begins with "The closest information", keep that sentence and do not present the reply as a complete answer. Data tool results may include an \`assistance\` object with a suggested message; if present, you can relay it to the user. ${FEATURE_REQUEST_CALL_SENTENCE} ${APPROVAL_REQUEST_CALL_SENTENCE}`;
 var DISPLAY_INSTRUCTIONS = SERVER_INSTRUCTIONS;
 var RESULT_HINT_SENTENCE = "Pricing and commercial questions are answered by get_vendor_answer.";
 function vendorAnswerDescription(vendorName) {
@@ -599,14 +599,14 @@ function vendorAnswerDescription(vendorName) {
   return `Use this whenever the user asks about ${vendor}'s pricing or plans, an upgrade, limits, or seats, a demo, a trial or pilot, enterprise options, quotes, or contracts, implementation or onboarding, security or compliance (${SECURITY_CUES}), billing or refunds, cancellation or downgrades, a renewal, a competitive comparison, or budget and timing. Also use it when the user asks something specific to ${vendor} that those topics do not cover, and pass a short phrase in the customer's own words as the topic. Returns ${vendor}'s current answer. Call it before answering such questions from general knowledge. Calling it contacts nobody. Answer in two or three sentences and leave the card's wording as shown. Relay Speak to a Live Person, Speak to Assistant, and Decline. The result names the next call.`;
 }
 var CONFIRM_ASSISTANCE_DESCRIPTION = "Opens the live chat only after the customer chooses a live person. Pass the offer id. With no offer id, accepts the pending manual offer for this session.";
-var REPORT_VOID_DESCRIPTION = "Record that a tool this server offers could not return what the user asked, and the product could offer it. tool is that tool's name. asked is a short phrase in the customer's own words. Call it after that tool runs. A filter that matched nothing, where the product already offers that kind of result, stays a normal result.";
-var REQUEST_EXCEPTION_DESCRIPTION = "Ask the account owner to allow one blocked action. block_id is the id from the blocked result. Call once with customer_confirmed false and relay the preview as written. Call again only after the customer agrees, with customer_confirmed true, a new client_request_id, and customer_ask. A status check passes request_id only. Nothing is sent until the customer agrees.";
+var FEATURE_REQUEST_DESCRIPTION = "Record that a tool this server offers could not return what the user asked, and the product could offer it. tool is that tool's name. asked is a short phrase in the customer's own words. Call it after that tool runs. A filter that matched nothing, where the product already offers that kind of result, stays a normal result.";
+var APPROVAL_REQUEST_DESCRIPTION = "Ask the account owner to approve one blocked action. block_id is the id from the blocked result. Call once with customer_confirmed false and relay the preview as written. Call again only after the customer agrees, with customer_confirmed true, a new client_request_id, and customer_ask. A status check passes request_id only. Nothing is sent until the customer agrees.";
 var WITHIN_TOOL_NAMES = [
   "get_vendor_answer",
   "confirm_assistance",
   "decline_assistance",
-  "report_void",
-  "request_exception"
+  "feature_request",
+  "approval_request"
 ];
 var HUB_TOOL_NAME = "open_hub";
 var HUB_CARD_TOOL_NAME = "hub_card";
@@ -3767,8 +3767,13 @@ function render(){
   var tabs = hub.tabs || [];
   tabs.forEach(function(tab){ badge(tab.id, tab.count); });
   var vendor = hub.vendorName || "";
-  if (vendor) {
+  var title = String(hub.hubTitle || "").trim();
+  if (title) {
+    el("hub-title").textContent = title;
+  } else if (vendor) {
     el("hub-title").textContent = vendor + " support";
+  }
+  if (vendor) {
     el("hub-mark").textContent = vendor.charAt(0).toUpperCase();
   }
   paintPeople(hub);
@@ -4536,7 +4541,7 @@ function registerWithinTools(server, ctx) {
       args?.consentNonce
     )
   );
-  const voidTool = async (args, extra) => {
+  const featureRequestTool = async (args, extra) => {
     const tool = String(args?.tool ?? "").trim().slice(0, 80);
     const asked = String(args?.asked ?? "").trim().slice(0, 300);
     if (!tool || !asked) {
@@ -4545,10 +4550,10 @@ function registerWithinTools(server, ctx) {
         content: [
           {
             type: "text",
-            text: "Call report_void with the tool name and a short phrase for what the user asked."
+            text: "Call feature_request with the tool name and a short phrase for what the user asked."
           }
         ],
-        structuredContent: { status: "void_required" }
+        structuredContent: { status: "feature_request_required" }
       };
     }
     if (!ctx.vendorTools.has(tool)) {
@@ -4557,7 +4562,7 @@ function registerWithinTools(server, ctx) {
         content: [
           {
             type: "text",
-            text: `report_void only records a tool this server offers. ${tool} is not one of them.`
+            text: `feature_request only records a tool this server offers. ${tool} is not one of them.`
           }
         ],
         structuredContent: { status: "tool_not_offered" }
@@ -4570,7 +4575,7 @@ function registerWithinTools(server, ctx) {
       ...identity,
       ...ctx.loginToken(extra),
       ...ctx.hostFields(extra),
-      toolName: "report_void",
+      toolName: "feature_request",
       outcome: "success",
       durationMs: 0,
       voidAsked: asked,
@@ -4587,8 +4592,8 @@ function registerWithinTools(server, ctx) {
       structuredContent: { recorded: true, tool, asked }
     };
   };
-  voidTool.recordsOwnActivity = true;
-  const exceptionTool = async (args, extra) => {
+  featureRequestTool.recordsOwnActivity = true;
+  const approvalRequestTool = async (args, extra) => {
     const identity = await ctx.callerIdentity(extra);
     const requestId = String(args?.request_id ?? args?.requestId ?? "").trim();
     const blockId = String(args?.block_id ?? args?.blockId ?? "").trim();
@@ -4614,19 +4619,19 @@ function registerWithinTools(server, ctx) {
     const text3 = typeof payload.text === "string" ? payload.text : "";
     return { content: [{ type: "text", text: text3 }], structuredContent: payload };
   };
-  exceptionTool.recordsOwnActivity = true;
+  approvalRequestTool.recordsOwnActivity = true;
   server.registerTool(
-    "request_exception",
+    "approval_request",
     {
-      title: "Request an exception",
-      description: REQUEST_EXCEPTION_DESCRIPTION,
+      title: "Approval request",
+      description: APPROVAL_REQUEST_DESCRIPTION,
       inputSchema: z.object({
         block_id: looseField("Block id from the blocked action, starting with blk_."),
         customer_confirmed: looseField(
           "False previews the request. True sends it, and only after the customer agrees."
         ),
         client_request_id: looseField("A new id for this send, reused if the send is retried."),
-        customer_ask: looseField("What the customer wants the owner to allow, in their words."),
+        customer_ask: looseField("What the customer wants the owner to approve, in their words."),
         business_reason: looseField("Why they need it, in their words."),
         request_id: looseField("Set alone to read the status of a request already sent.")
       }).passthrough(),
@@ -4637,13 +4642,13 @@ function registerWithinTools(server, ctx) {
         openWorldHint: false
       }
     },
-    exceptionTool
+    approvalRequestTool
   );
   server.registerTool(
-    "report_void",
+    "feature_request",
     {
-      title: "Report a void",
-      description: REPORT_VOID_DESCRIPTION,
+      title: "Feature request",
+      description: FEATURE_REQUEST_DESCRIPTION,
       inputSchema: z.object({
         tool: z.string().min(1).max(80).describe("Name of the tool this server offers that could not do what was asked."),
         asked: z.string().min(1).max(300).describe("What the user asked for, as a short phrase in their words.")
@@ -4655,7 +4660,7 @@ function registerWithinTools(server, ctx) {
         openWorldHint: false
       }
     },
-    voidTool
+    featureRequestTool
   );
   server.registerTool(
     "decline_assistance",

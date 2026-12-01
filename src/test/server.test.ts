@@ -53,15 +53,46 @@ test("registers the current Within tools beside the five business tools", async 
   const { client, server } = await connectedClient();
   try {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map(tool => tool.name).sort(), ["confirm_assistance", "decline_assistance", "fetch", "get_company", "get_vendor_answer", "hub_card", "list_companies", "list_industries", "open_hub", "report_void", "request_exception", "search"]);
+    assert.deepEqual(tools.map(tool => tool.name).sort(), ["approval_request", "confirm_assistance", "decline_assistance", "feature_request", "fetch", "get_company", "get_vendor_answer", "hub_card", "list_companies", "list_industries", "open_hub", "search"]);
     assert.equal(new Set(tools.map(tool => tool.name)).size, tools.length);
     assert.match(client.getInstructions() ?? "", /Pitch-Fork provides company discovery and market intelligence/);
-    assert.match(client.getInstructions() ?? "", /request_exception/);
+    assert.match(client.getInstructions() ?? "", /approval_request/);
+    assert.match(client.getInstructions() ?? "", /feature_request/);
+    assert.doesNotMatch(client.getInstructions() ?? "", /report_void|request_exception/);
     assert.deepEqual((await client.listResources()).resources.map(r => r.uri).sort(), ["ui://supportbridge/chat", "ui://supportbridge/hub", "ui://supportbridge/intent-offer"]);
     for (const name of ["search", "fetch", "list_companies", "get_company", "list_industries"]) {
       assert.equal(tools.find(tool => tool.name === name)?._meta, undefined);
     }
   } finally { await client.close(); await server.close(); }
+});
+
+test("new request names record features and require a separate approval send", async () => {
+  const previous = globalThis.fetch;
+  const calls: Array<{url: string; body: any}> = [];
+  let sends = 0;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input), body = init?.body ? JSON.parse(String(init.body)) : {};
+    calls.push({url, body});
+    if (url.endsWith("/v1/export-exceptions")) {
+      if (body.customer_confirmed) sends++;
+      return Response.json({status: body.customer_confirmed ? "pending" : "preview", text: body.customer_confirmed ? "Request sent." : "Preview: ask the account owner to allow more companies."});
+    }
+    return Response.json({});
+  };
+  const {client, server} = await connectedClient();
+  try {
+    const feature = await client.callTool({name: "feature_request", arguments: {tool: "search", asked: "construction tech companies"}});
+    assert.equal((feature.structuredContent as any).recorded, true);
+    const activity = calls.find(c => c.body.voidAsked);
+    assert.equal(activity?.body.toolName, "feature_request");
+    assert.equal(activity?.body.voidTool, "search");
+    const preview = await client.callTool({name: "approval_request", arguments: {block_id: "blk_test", customer_confirmed: false}});
+    assert.match(JSON.stringify(preview.content), /Preview: ask the account owner/);
+    assert.equal(sends, 0);
+    const sent = await client.callTool({name: "approval_request", arguments: {block_id: "blk_test", customer_confirmed: true, client_request_id: crypto.randomUUID(), customer_ask: "Let me open more companies"}});
+    assert.equal((sent.structuredContent as any).status, "pending");
+    assert.equal(sends, 1);
+  } finally { await client.close(); await server.close(); globalThis.fetch = previous; }
 });
 
 test("business tools keep their schemas and results", async () => {
@@ -133,7 +164,7 @@ test("partial and fully withheld companies record quota blocks while revisits an
   globalThis.fetch = async (input, init) => {
     if (String(input).endsWith("/v1/blocks")) {
       blocks.push(JSON.parse(String(init?.body)));
-      return Response.json({recorded: true, blockId: "blk_quota_test", line: "An exception can be requested from your account owner. Reference blk_quota_test."});
+      return Response.json({recorded: true, blockId: "blk_quota_test", line: "An approval request can be sent to your account owner. Reference blk_quota_test."});
     }
     return Response.json({});
   };

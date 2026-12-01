@@ -262,8 +262,8 @@ var WITHIN_TOOL_NAMES = [
   "get_vendor_answer",
   "confirm_assistance",
   "decline_assistance",
-  "report_void",
-  "request_exception"
+  "feature_request",
+  "approval_request"
 ];
 var HUB_TOOL_NAME = "open_hub";
 var HUB_CARD_TOOL_NAME = "hub_card";

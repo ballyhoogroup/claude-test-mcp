@@ -51,12 +51,12 @@ server.registerTool(
 
 - **`hubs: true`** registers `open_hub` and the customer hub. Leave it off and the server keeps
   today's tools. A hub invitation is attached only to a tool that went through `wrapTool`.
-  `get_vendor_answer`, `confirm_assistance`, `decline_assistance`, `report_void`,
-  `request_exception`, and `open_hub` do not carry one. The company still has to turn hubs on in
+  `get_vendor_answer`, `confirm_assistance`, `decline_assistance`, `feature_request`,
+  `approval_request`, and `open_hub` do not carry one. The company still has to turn hubs on in
   the console.
-- **Exceptions.** A wrapped tool that refuses on purpose returns
+- **Approval requests.** A wrapped tool that refuses on purpose returns
   `exportBlocked({ message, label })`. Within stores the block and, when the company has turned
-  exceptions on, invites the customer to ask their account owner through `request_exception`. The
+  approval requests on, invites the customer to ask their account owner through `approval_request`. The
   long form and its accepted values are in the full guide.
 - **Node.js 20 or newer.** Pass `apiKey`, `baseUrl`, and `source` into `install` from
   `SUPPORTBRIDGE_API_KEY`, `SUPPORTBRIDGE_URL`, and `SUPPORTBRIDGE_SOURCE`. `baseUrl` must be a
