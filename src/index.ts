@@ -39,6 +39,7 @@ app.get("/", (_req, res) => {
     mcpEndpoint: "/mcp",
     authEnabled,
     companyAccessDefaultLimit: 10,
+    companyAllowanceBlocksEnabled: true,
     posthogMcpVersion: "0.23.0",
     posthogAnalyticsEnabled: Boolean(posthogClient),
     supportBridgeSdkVersion: "0.5.0-af2d87c0960ae72b75d9be7a5d6b2323876aafae",

@@ -104,7 +104,7 @@ test("company budget is shared across MCP tool calls and fresh server instances"
   const first = await connectedClient(user);
   try {
     const result = await first.client.callTool({ name: "list_companies", arguments: { limit: 100 } });
-    const data = JSON.parse((result.content as Array<{ text: string }>)[0].text);
+    const data = result.structuredContent as any;
     assert.equal(data.companies.length, 10);
     assert.equal(data.access.remaining, 0);
   } finally { await first.client.close(); await first.server.close(); }
@@ -113,15 +113,77 @@ test("company budget is shared across MCP tool calls and fresh server instances"
     for (const name of ["get_company", "fetch"]) {
       const blocked = await next.client.callTool({ name, arguments: { id: "co-011" } });
       assert.equal(blocked.isError, true);
-      assert.match(JSON.stringify(blocked), /company_limit_reached/);
+      assert.match(JSON.stringify(blocked), /company allowance of 10/);
       assert.doesNotMatch(JSON.stringify(blocked), /CreditBridge/);
       const revisit = await next.client.callTool({ name, arguments: { id: "co-001" } });
       assert.notEqual(revisit.isError, true, JSON.stringify(revisit));
     }
     const search = await next.client.callTool({ name: "search", arguments: { query: "" } });
-    const data = JSON.parse((search.content as Array<{ text: string }>)[0].text);
-    assert.equal(data.results.length, 10);
+    const data = search.structuredContent as any;
+    assert.equal(data.companies.length, 10);
   } finally { await next.client.close(); await next.server.close(); }
+});
+
+test("partial and fully withheld companies record quota blocks while revisits and empty results do not", async () => {
+  const previousFetch = globalThis.fetch;
+  const previousLimits = process.env.COMPANY_ACCESS_LIMITS_JSON;
+  const user = `quota-block-${crypto.randomUUID()}`;
+  process.env.COMPANY_ACCESS_LIMITS_JSON = JSON.stringify({ [user]: 4 });
+  const blocks: any[] = [];
+  globalThis.fetch = async (input, init) => {
+    if (String(input).endsWith("/v1/blocks")) {
+      blocks.push(JSON.parse(String(init?.body)));
+      return Response.json({recorded: true, blockId: "blk_quota_test", line: "An exception can be requested from your account owner. Reference blk_quota_test."});
+    }
+    return Response.json({});
+  };
+  const {client, server} = await connectedClient(user);
+  try {
+    // Returning exactly the allowance is a complete success, even with zero remaining.
+    const complete = await client.callTool({name: "list_companies", arguments: {limit: 4}});
+    assert.notEqual(complete.isError, true);
+    assert.equal(blocks.length, 0);
+    const cases = [
+      {name: "list_companies", args: {limit: 100}, count: 4},
+      {name: "search", args: {query: ""}, count: 4},
+      {name: "fetch", args: {id: "co-005"}, count: 0},
+      {name: "get_company", args: {id: "co-005"}, count: 0},
+    ];
+    for (const item of cases) {
+      const result = await client.callTool({name: item.name, arguments: item.args});
+      assert.equal(result.isError, true);
+      const data = result.structuredContent as any;
+      assert.equal(data.companies.length, item.count);
+      assert.deepEqual(data.access, {limit: 4, viewed: 4, remaining: 0});
+      assert.equal(data.exportBlock, undefined);
+      assert.equal(result._meta, undefined);
+      const text = JSON.stringify(result.content);
+      assert.match(text, /Your company allowance of 4 companies has been reached/);
+      assert.match(text, /Reference blk_quota_test/);
+      assert.doesNotMatch(text, /contact Pitch|raising the limit|exportBlock|co-005/i);
+      const report = blocks.at(-1);
+      assert.equal(report.toolName, item.name);
+      assert.equal(report.type, "quota");
+      assert.equal(report.export.label, "Company allowance");
+      assert.equal(report.export.kind, "other");
+      assert.equal(report.export.unit, "companies");
+      assert.deepEqual(report.limit, {code: "plan_gated", allowed: 4});
+    }
+    assert.equal(blocks.length, 4);
+    for (const item of [
+      {name: "get_company", arguments: {id: "co-001"}},
+      {name: "search", arguments: {query: "no-such-company"}},
+      {name: "list_companies", arguments: {limit: 4}},
+    ]) {
+      assert.notEqual((await client.callTool(item)).isError, true);
+    }
+    await client.callTool({name: "get_company", arguments: {id: "invalid"}});
+    assert.equal(blocks.length, 4);
+  } finally {
+    await client.close(); await server.close(); globalThis.fetch = previousFetch;
+    if (previousLimits === undefined) delete process.env.COMPANY_ACCESS_LIMITS_JSON;
+    else process.env.COMPANY_ACCESS_LIMITS_JSON = previousLimits;
+  }
 });
 
 test("PostHog instrumentation records each tool call once and preserves existing tools and results", async () => {

@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { exportBlocked } from "@getwithin/sdk";
 
 export class CompanyAccess {
   constructor(private path = process.env.COMPANY_ACCESS_STORE_PATH ?? resolve(".data/company-access.json")) {}
@@ -25,8 +26,7 @@ export class CompanyAccess {
     writeFileSync(`${this.path}.tmp`, JSON.stringify(state), { mode: 0o600 });
     renameSync(`${this.path}.tmp`, this.path);
     const remaining = limit === null ? null : Math.max(0, limit - seen.size);
-    return { selected, access: { limit, viewed: seen.size, remaining,
-      ...(remaining === 0 ? { message: "Company allowance reached. You can revisit previously viewed companies. Contact Pitch-Fork to request a higher allowance." } : {}) } };
+    return { selected, access: { limit, viewed: seen.size, remaining } };
   }
 }
 const access = new CompanyAccess();
@@ -40,7 +40,23 @@ export function withCompanyAccess(name: string, handler: (args: any, context: an
       const document = JSON.parse(result.content[0].text);
       const rows = name === "search" ? document.results : name === "list_companies" ? document.companies : [document];
       const { selected, access: allowance } = access.select(rows, context);
-      if (!selected.length && rows.length) return { isError: true, content: [{ type: "text", text: JSON.stringify({ error: "company_limit_reached", access: allowance }) }] };
+      if (selected.length < rows.length && allowance.limit !== null) {
+        const blocked = exportBlocked({
+          type: "quota",
+          label: "Company allowance",
+          message: `Your company allowance of ${allowance.limit} companies has been reached. You can revisit companies you have already opened.`,
+          export: { kind: "other", requested: rows.length, unit: "companies" },
+          limit: { code: "plan_gated", allowed: allowance.limit },
+        });
+        return {
+          ...blocked,
+          structuredContent: {
+            ...blocked.structuredContent,
+            companies: selected,
+            access: { ...allowance, remaining: 0 },
+          },
+        };
+      }
       const output = name === "search" ? { ...document, results: selected, access: allowance }
         : name === "list_companies" ? { ...document, companies: selected, count: selected.length, access: allowance }
         : { ...document, access: allowance };
