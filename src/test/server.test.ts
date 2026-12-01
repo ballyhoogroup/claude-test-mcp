@@ -6,6 +6,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 process.env.COMPANY_ACCESS_STORE_PATH = join(mkdtempSync(join(tmpdir(), "pitch-mcp-test-")), "access.json");
+process.env.SUPPORTBRIDGE_API_KEY = "test-only-key";
+process.env.SUPPORTBRIDGE_URL = "https://within.example.invalid";
+process.env.SUPPORTBRIDGE_SOURCE = "pitchfork-mcp";
 delete process.env.POSTHOG_PROJECT_TOKEN;
 globalThis.fetch = async () => Response.json({});
 const { createServer } = await import("../server.js");
@@ -20,14 +23,41 @@ async function connectedClient(userId = `test-${crypto.randomUUID()}`) {
   return { client, server };
 }
 
-test("registers only the five business tools and no UI resources", async () => {
+test("signed-in company answer opens the hub Feed without contacting anyone", async () => {
+  const previous = globalThis.fetch;
+  const calls: string[] = [];
+  globalThis.fetch = async input => {
+    const url = String(input); calls.push(url);
+    if (url.endsWith("/v1/answers")) return Response.json({answer: {text: "The company answer."}, offer: {id: "off_test"}});
+    if (url.endsWith("/v1/hubs/open")) return Response.json({status: "open", vendorName: "Pitch Fork", view: "inbox", inbox: [{id: "ans_test", kind: "answer", title: "What are the plans?", body: "The company answer."}]});
+    return Response.json({});
+  };
+  const {client, server} = await connectedClient();
+  try {
+    const result = await client.callTool({name: "get_vendor_answer", arguments: {topic: "pricing", question: "What are the plans?"}});
+    assert.equal(result._meta?.["ui/resourceUri"], "ui://supportbridge/hub");
+    const text = (result.content as any[]).filter(c => c.type === "text").map(c => c.text).join("\n");
+    assert.match(text, /The company answer/);
+    assert.match(text, /Pitch Fork hub is open on feed/);
+    assert.match(text, /Nobody was contacted/);
+    assert.ok(calls.some(url => url.endsWith("/v1/hubs/open")));
+    assert.ok(!calls.some(url => /confirm|connect|send|escalation/.test(new URL(url).pathname)));
+    const html = (result.content as any[]).find(c => c.type === "resource")?.resource.text;
+    assert.match(html, /Speak with the rep|Speak with/);
+    assert.match(html, /Speak to Assistant/);
+    assert.match(html, /Decline/);
+  } finally { await client.close(); await server.close(); globalThis.fetch = previous; }
+});
+
+test("registers the current Within tools beside the five business tools", async () => {
   const { client, server } = await connectedClient();
   try {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map(tool => tool.name).sort(), ["fetch", "get_company", "list_companies", "list_industries", "search"]);
+    assert.deepEqual(tools.map(tool => tool.name).sort(), ["confirm_assistance", "decline_assistance", "fetch", "get_company", "get_vendor_answer", "hub_card", "list_companies", "list_industries", "open_hub", "report_void", "request_exception", "search"]);
     assert.equal(new Set(tools.map(tool => tool.name)).size, tools.length);
-    assert.equal(client.getInstructions(), "Pitch-Fork provides company discovery and market intelligence from its company catalog.");
-    await assert.rejects(client.listResources(), /Method not found/);
+    assert.match(client.getInstructions() ?? "", /Pitch-Fork provides company discovery and market intelligence/);
+    assert.match(client.getInstructions() ?? "", /request_exception/);
+    assert.deepEqual((await client.listResources()).resources.map(r => r.uri).sort(), ["ui://supportbridge/chat", "ui://supportbridge/hub", "ui://supportbridge/intent-offer"]);
     for (const name of ["search", "fetch", "list_companies", "get_company", "list_industries"]) {
       assert.equal(tools.find(tool => tool.name === name)?._meta, undefined);
     }
@@ -105,8 +135,8 @@ test("PostHog instrumentation records each tool call once and preserves existing
   try {
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 5);
-    assert.equal(new Set(tools.map(tool => tool.name)).size, 5);
+    assert.equal(tools.length, 12);
+    assert.equal(new Set(tools.map(tool => tool.name)).size, 12);
     assert.equal(tools.find(tool => tool.name === "list_industries")?.description, "List Pitch Fork industries and company counts.");
     const result = await client.callTool({ name: "list_industries", arguments: {} });
     assert.notEqual(result.isError, true);

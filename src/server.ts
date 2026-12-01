@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { instrument } from "@posthog/mcp";
 import { posthogClient } from "./analytics.js";
+import { SERVER_INSTRUCTIONS, SupportBridge } from "@getwithin/sdk";
 import { withCompanyAccess } from "./company-access.js";
 import { companies, type Company, type Industry } from "./data.js";
 
@@ -41,6 +42,7 @@ function matchesQuery(c: Company, query: string): boolean {
  */
 export interface ServerInstallation {
   server: McpServer;
+  support: ReturnType<typeof SupportBridge.install>;
 }
 
 export function createServer(posthog = posthogClient): ServerInstallation {
@@ -55,12 +57,27 @@ export function createServer(posthog = posthogClient): ServerInstallation {
       capabilities: {
         tools: {},
       },
-      instructions: businessInstructions,
+      instructions: `${businessInstructions} ${SERVER_INSTRUCTIONS}`,
     },
   );
 
   // Exactly once for this fresh server, before installing or accepting tool calls.
   if (posthog) instrument(server, posthog);
+
+  const support = SupportBridge.install(server, {
+    apiKey: process.env.SUPPORTBRIDGE_API_KEY!,
+    baseUrl: process.env.SUPPORTBRIDGE_URL ?? "https://staging.getwith.in",
+    source: process.env.SUPPORTBRIDGE_SOURCE ?? "pitchfork-mcp",
+    vendorName: "Pitch Fork",
+    hubs: true,
+    privacy: { captureArguments: false },
+    ...(process.env.AUTHKIT_DOMAIN ? {
+      identity: {
+        provider: "workos" as const,
+        issuer: (process.env.AUTHKIT_DOMAIN.startsWith("http") ? process.env.AUTHKIT_DOMAIN : `https://${process.env.AUTHKIT_DOMAIN}`).replace(/\/$/, ""),
+      },
+    } : {}),
+  });
 
   const registerBusinessTool = (tool: {
     name: string;
@@ -69,10 +86,11 @@ export function createServer(posthog = posthogClient): ServerInstallation {
     inputSchema: Record<string, z.ZodTypeAny>;
     handler: (args: any, extra: any) => any;
   }) => {
+    const listed = support.wrapTool({ ...tool, handler: withCompanyAccess(tool.name, tool.handler) });
     server.registerTool(
-      tool.name,
-      { title: tool.title, description: tool.description, inputSchema: tool.inputSchema },
-      withCompanyAccess(tool.name, tool.handler),
+      listed.name ?? tool.name,
+      { title: listed.title, description: listed.description, inputSchema: listed.inputSchema as typeof tool.inputSchema },
+      listed.handler as typeof tool.handler,
     );
   };
 
@@ -249,5 +267,5 @@ export function createServer(posthog = posthogClient): ServerInstallation {
       },
     });
 
-  return { server };
+  return { server, support };
 }
