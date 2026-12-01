@@ -202,7 +202,7 @@ packages:
     os: [win32]
 
   '@getwithin/sdk@file:vendor/getwithin-sdk-0.5.0.tgz':
-    resolution: {integrity: sha512-0/ths6oYzEMvWFOaz6LzLYuLN2jAZ+UQrGns/h2Dg+hNl3tXmGMUPrKE1uD7OOOhgF/UjX25xnFepufc94Ze3g==, tarball: file:vendor/getwithin-sdk-0.5.0.tgz}
+    resolution: {integrity: sha512-ROl99y5TP7WtW4lYwWAgNCP6vHnEtXcqirpsvtRgWqd5R5OHkpflXjCD+G0iAKXj5UAm76sAuznN2KpGdxYiQQ==, tarball: file:vendor/getwithin-sdk-0.5.0.tgz}
     version: 0.5.0
     engines: {node: '>=20'}
     hasBin: true
