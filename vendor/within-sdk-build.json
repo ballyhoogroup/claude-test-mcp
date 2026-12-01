@@ -2,9 +2,12 @@
   "package": "@getwithin/sdk",
   "version": "0.5.0",
   "repository": "https://github.com/supportbridge-within/supportbridge-sdk-fork",
-  "commit": "512114f69883fdd8e1f03069459af28c077cb379",
+  "commit": "98e9042e72e06c9fcb0eb55e393f1c1b7ec30a70",
   "sourcePackage": "packages/sdk",
-  "dependency": "file:vendor/within-sdk",
+  "dependency": "file:vendor/getwithin-sdk-0.5.0.tgz",
+  "artifact": "getwithin-sdk-0.5.0.tgz",
+  "sha256": "5ff27a988527506d83c81c0351d1ce622383c83324379ef579eacfad5dcef86d",
+  "entrySha256": "4bbbd05cb92636ee6baeaf2858544c9fff6670bd99f889b1dc60396196278954",
   "buildCommand": "corepack yarn workspace @getwithin/sdk build",
   "localChanges": []
 }
