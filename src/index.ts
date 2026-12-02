@@ -42,7 +42,7 @@ app.get("/", (_req, res) => {
     companyAllowanceBlocksEnabled: true,
     posthogMcpVersion: "0.23.0",
     posthogAnalyticsEnabled: Boolean(posthogClient),
-    supportBridgeSdkVersion: "0.5.0-512114f69883fdd8e1f03069459af28c077cb379",
+    supportBridgeSdkVersion: "0.5.0-b6edbe8a81338eb066d4720d8a54202f731d34a2",
     supportBridgeHubsEnabled: true,
     supportBridgeCaptureArguments: false,
 
